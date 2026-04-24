@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BFHL — Node Hierarchy Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #252535;
+      --accent: #7c6fff;
+      --accent2: #ff6f91;
+      --accent3: #6fffc4;
+      --text: #e8e8f0;
+      --muted: #6b6b85;
+      --error: #ff4d6d;
+      --success: #4dffa8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124, 111, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124, 111, 255, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glowing orbs */
+    body::after {
+      content: '';
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(124,111,255,0.12) 0%, transparent 70%);
+      top: -200px;
+      right: -200px;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes drift {
+      from { transform: translate(0,0); }
+      to { transform: translate(-60px, 60px); }
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* HEADER */
+    header {
+      padding: 48px 0 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .header-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--accent);
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 400;
+      margin-top: 4px;
+    }
+
+    /* INPUT SECTION */
+    .input-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .input-section::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.6;
+    }
+
+    .input-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .api-url-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .api-url-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--accent3);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .api-url-bar input:focus { border-color: var(--accent); }
+
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 16px;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 20px;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .hint b { color: var(--accent); font-weight: 400; }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 28px;
+      font-size: 14px;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #9b8bff);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(124, 111, 255, 0.35);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 28px rgba(124, 111, 255, 0.5);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* LOADING */
+    .loading {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ERROR */
+    .error-box {
+      display: none;
+      background: rgba(255, 77, 109, 0.1);
+      border: 1px solid rgba(255, 77, 109, 0.3);
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: var(--error);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+
+    /* RESULTS */
+    #results { display: none; animation: fadeUp 0.4s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .results-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 1px;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(77, 255, 168, 0.4); }
+      70% { box-shadow: 0 0 0 10px rgba(77, 255, 168, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(77, 255, 168, 0); }
+    }
+
+    .badge-success { 
+      background: rgba(77, 255, 168, 0.12); 
+      color: var(--success); 
+      border: 1px solid rgba(77, 255, 168, 0.25); 
+      animation: pulse 2.5s infinite;
+    }
+
+    /* IDENTITY CARD */
+    .identity-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      transition: box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+
+    .identity-card:hover {
+      box-shadow: 0 4px 20px rgba(124, 111, 255, 0.08);
+      border-color: rgba(124, 111, 255, 0.3);
+    }
+
+    .id-field {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .id-field:hover {
+      transform: translateX(6px);
+    }
+
+    .id-field label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .id-field span {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* SUMMARY CARD */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-5px) scale(1.02);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+      z-index: 2;
+    }
+
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card:nth-child(1)::after { background: linear-gradient(90deg, var(--accent), transparent); }
+    .stat-card:nth-child(2)::after { background: linear-gradient(90deg, var(--accent2), transparent); }
+    .stat-card:nth-child(3)::after { background: linear-gradient(90deg, var(--accent3), transparent); }
+
+    .stat-number {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .stat-card:nth-child(1) .stat-number { color: var(--accent); }
+    .stat-card:nth-child(2) .stat-number { color: var(--accent2); }
+    .stat-card:nth-child(3) .stat-number { color: var(--accent3); }
+
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* SECTION TITLE */
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      margin-top: 24px;
+    }
+
+    /* HIERARCHY CARDS */
+    .hierarchy-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .hierarchy-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .hierarchy-card:hover { border-color: var(--accent); }
+
+    .hierarchy-card.cyclic { border-color: rgba(255, 111, 145, 0.3); }
+    .hierarchy-card.cyclic:hover { border-color: var(--accent2); }
+
+    .hierarchy-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .hierarchy-root {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .root-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .root-badge.normal {
+      background: rgba(124, 111, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(124, 111, 255, 0.3);
+    }
+
+    .root-badge.cycle {
+      background: rgba(255, 111, 145, 0.15);
+      color: var(--accent2);
+      border: 1px solid rgba(255, 111, 145, 0.3);
+    }
+
+    .root-info h3 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .root-info p {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .hierarchy-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 1px;
+    }
+
+    .tag-depth {
+      background: rgba(124, 111, 255, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(124, 111, 255, 0.25);
+    }
+
+    .tag-cycle {
+      background: rgba(255, 111, 145, 0.12);
+      color: var(--accent2);
+      border: 1px solid rgba(255, 111, 145, 0.25);
+    }
+
+    .toggle-icon {
+      color: var(--muted);
+      font-size: 18px;
+      transition: transform 0.25s;
+    }
+
+    .toggle-icon.open { transform: rotate(180deg); }
+
+    .hierarchy-body {
+      padding: 16px 20px;
+      display: none;
+    }
+
+    .hierarchy-body.open { display: block; }
+
+    /* Tree rendering */
+    .tree-view {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    .tree-node { color: var(--text); }
+    .tree-branch { color: var(--muted); }
+    .tree-empty {
+      color: var(--muted);
+      font-style: italic;
+      font-size: 12px;
+    }
+
+    /* Tags section */
+    .tags-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+      display: inline-block;
+    }
+
+    .pill:hover {
+      transform: translateY(-2px) scale(1.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .pill.invalid {
+      background: rgba(255, 77, 109, 0.08);
+      border-color: rgba(255, 77, 109, 0.25);
+      color: var(--error);
+    }
+
+    .pill.duplicate {
+      background: rgba(255, 193, 7, 0.08);
+      border-color: rgba(255, 193, 7, 0.25);
+      color: #ffc107;
+    }
+
+    .empty-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* RAW JSON toggle */
+    .raw-json-section {
+      margin-top: 28px;
+    }
+
+    .raw-toggle {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .raw-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+    .raw-json {
+      display: none;
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--accent3);
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 600px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      h1 { letter-spacing: -1px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="header-tag">SRM Full Stack Challenge</span>
+    <h1>Node <span>Hierarchy</span><br>Explorer</h1>
+    <p class="subtitle">Parse tree structures from edge notation — A→B→C</p>
+  </header>
+
+  <div class="input-section">    <label class="input-label">Node Edges (one per line or comma-separated)</label>
+    <textarea id="nodeInput" placeholder='A->B
+A->C
+B->D
+X->Y
+Y->Z
+Z->X
+hello
+1->2'></textarea>
+
+    <p class="hint">Enter edges like <b>A->B</b>. Invalid formats will be detected automatically.</p>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="submitBtn" onclick="submitData()">
+        ↗ Analyze Hierarchy
+      </button>
+      <button class="btn-secondary" onclick="loadExample()">Load Example</button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <span>Processing nodes...</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div id="results">
+    <div class="results-header">
+      <span class="results-title">Analysis Results</span>
+      <span class="badge badge-success" id="statusBadge">✓ SUCCESS</span>
+    </div>
+
+    <!-- Identity -->
+    <div class="identity-card" id="identityCard"></div>
+
+    <!-- Summary -->
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <!-- Hierarchies -->
+    <div class="section-title">Hierarchies</div>
+    <div class="hierarchy-grid" id="hierarchyGrid"></div>
+
+    <!-- Invalid & Duplicates -->
+    <div class="section-title" id="invalidTitle"></div>
+    <div class="tags-row" id="invalidTags"></div>
+
+    <div class="section-title" id="dupTitle"></div>
+    <div class="tags-row" id="dupTags"></div>
+
+    <!-- Raw JSON -->
+    <div class="raw-json-section">
+      <button class="raw-toggle" onclick="toggleRaw()">{ } View Raw JSON</button>
+      <pre class="raw-json" id="rawJson"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+  let jsonPaneVisible = false;
+
+  function loadExample() {
+    document.getElementById('nodeInput').value = `A->B
+A->C
+B->D
+C->E
+E->F
+X->Y
+Y->Z
+Z->X
+P->Q
+Q->R
+G->H
+G->H
+G->I
+hello
+1->2
+A->`;
+  }
+
+  function clearAll() {
+    document.getElementById('nodeInput').value = '';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('errorBox').style.display = 'none';
+  }
+
+  function throwAlert(msg) {
+    const alertDiv = document.getElementById('errorBox');
+    alertDiv.textContent = '✗ ' + msg;
+    alertDiv.style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+  }
+
+  const cleanPayload = (textBlob) => {
+    return textBlob
+      .split(/[\n,]+/)
+      .reduce((acc, curr) => {
+        const tr = curr.trim();
+        if (tr.length) acc.push(tr);
+        return acc;
+      }, []);
+  };
+
+  function submitData() {
+    const hostUrl = "http://localhost:3000/bfhl"; // Change this to your deployed backend URL later
+    const rawVal = document.getElementById('nodeInput').value;
+    
+    if (!rawVal.trim()) return throwAlert('Please enter some node edges.');
+
+    const parsedArray = cleanPayload(rawVal);
+    
+    document.getElementById('errorBox').style.display = 'none';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('submitBtn').disabled = true;
+
+    fetch(hostUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: parsedArray })
+    })
+    .then(r => {
+      if (!r.ok) return r.text().then(err => Promise.reject(new Error(`HTTP ${r.status}: ${err}`)));
+      return r.json();
+    })
+    .then(packet => {
+      updatePanels(packet);
+    })
+    .catch(err => {
+      throwAlert(err.message || 'Failed to reach the API. Check the URL and try again.');
+    })
+    .finally(() => {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('submitBtn').disabled = false;
+    });
+  }
+
+  function updatePanels(payload) {
+    document.getElementById('identityCard').innerHTML = `
+      <div class="id-field">
+        <label>User ID</label>
+        <span>${payload.user_id}</span>
+      </div>
+      <div class="id-field">
+        <label>Email</label>
+        <span>${payload.email_id}</span>
+      </div>
+      <div class="id-field">
+        <label>Roll Number</label>
+        <span>${payload.college_roll_number}</span>
+      </div>
+    `;
+
+    const summaryBlock = payload.summary;
+    document.getElementById('summaryGrid').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-number">${summaryBlock.total_trees}</div>
+        <div class="stat-label">Valid Trees</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">${summaryBlock.total_cycles}</div>
+        <div class="stat-label">Cyclic Groups</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">${summaryBlock.largest_tree_root || '—'}</div>
+        <div class="stat-label">Deepest Root</div>
+      </div>
+    `;
+
+    const wrapper = document.getElementById('hierarchyGrid');
+    wrapper.innerHTML = '';
+    
+    payload.hierarchies.forEach((branch) => {
+      const isLoop = !!branch.has_cycle;
+      const widget = document.createElement('div');
+      widget.className = 'hierarchy-card' + (isLoop ? ' cyclic' : '');
+
+      const dTag = !isLoop ? `<span class="tag tag-depth">depth ${branch.depth}</span>` : '';
+      const cTag = isLoop ? `<span class="tag tag-cycle">⟳ cycle</span>` : '';
+
+      widget.innerHTML = `
+        <div class="hierarchy-header" onclick="expandDrawer(this)">
+          <div class="hierarchy-root">
+            <div class="root-badge ${isLoop ? 'cycle' : 'normal'}">${branch.root}</div>
+            <div class="root-info">
+              <h3>Root: ${branch.root}</h3>
+              <p>${isLoop ? 'Cyclic group — no tree' : 'Non-cyclic tree'}</p>
+            </div>
+          </div>
+          <div class="hierarchy-badges">
+            ${dTag}${cTag}
+            <span class="toggle-icon">▾</span>
+          </div>
+        </div>
+        <div class="hierarchy-body">
+          ${isLoop
+            ? '<p class="tree-empty">This group contains a cycle. Tree structure is unavailable.</p>'
+            : `<div class="tree-view">${drawGraph(branch.tree, branch.root, '', true)}</div>`
+          }
+        </div>
+      `;
+      wrapper.appendChild(widget);
+    });
+
+    const badList = payload.invalid_entries;
+    document.getElementById('invalidTitle').textContent = `Invalid Entries (${badList.length})`;
+    document.getElementById('invalidTags').innerHTML = badList.length
+      ? badList.map(item => `<span class="pill invalid">${item || '(empty)'}</span>`).join('')
+      : '<span class="empty-text">None</span>';
+
+    const dupList = payload.duplicate_edges;
+    document.getElementById('dupTitle').textContent = `Duplicate Edges (${dupList.length})`;
+    document.getElementById('dupTags').innerHTML = dupList.length
+      ? dupList.map(item => `<span class="pill duplicate">${item}</span>`).join('')
+      : '<span class="empty-text">None</span>';
+
+    document.getElementById('rawJson').textContent = JSON.stringify(payload, null, 2);
+    document.getElementById('results').style.display = 'block';
+  }
+
+  function drawGraph(obj, key, prefixStr, isFinal) {
+    const keys = obj[key] ? Object.keys(obj[key]) : [];
+    let builder = '';
+
+    const stem = prefixStr === '' ? '' : (isFinal ? '└─ ' : '├─ ');
+    builder += `<div class="tree-node"><span class="tree-branch">${prefixStr}${stem}</span>${key}</div>`;
+
+    const subPrefix = prefixStr === '' ? '' : prefixStr + (isFinal ? '   ' : '│  ');
+    keys.forEach((childNode, index) => {
+      builder += drawGraph(obj[key], childNode, subPrefix, index === keys.length - 1);
+    });
+
+    return builder;
+  }
+
+  function expandDrawer(head) {
+    head.nextElementSibling.classList.toggle('open');
+    head.querySelector('.toggle-icon').classList.toggle('open');
+  }
+
+  function toggleRaw() {
+    jsonPaneVisible = !jsonPaneVisible;
+    document.getElementById('rawJson').style.display = jsonPaneVisible ? 'block' : 'none';
+  }
+</script>
+</body>
+</html>
